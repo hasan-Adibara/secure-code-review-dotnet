@@ -75,6 +75,40 @@ Why do I read web.config before any C#? Because of an engagement where the code 
 
 The claim I will put my name to: in .NET the review is archaeology plus configuration -- find the oldest utility everyone depends on and read every key in web.config, because the code was patched and the trust roots were not.
 
+## The dialectic: the strongest defense is removing the legacy primitives outright -- and the estate's own dependency graph protects them
+
+BinaryFormatter, ViewState serialization, legacy remoting -- the classes that produce the worst findings in this file are all removable, and they survive because something depends on them: a vendor module that requires machineKey serialization, an internal library that calls the old formatter, a load-balancing scheme built on ViewState. Removing the primitive means confronting the dependency graph, and the graph is political as much as technical -- the vendor will not migrate, the owning team disbanded, the feature "will be rewritten next quarter" for the fourth time. The attacker reads this terrain better than the defenders do: they fingerprint the .NET version and the presence of legacy endpoints, and they assume the primitives are there because, in most large estates, they are. What would removal actually take? An inventory with call-path evidence (not just package references), a quarantine network path for anything that cannot be migrated, and a deadline mechanism -- the configs that would break are known, so the break is scheduled rather than discovered. The dialectic's hard question: is a hardened, monitored legacy primitive acceptable, or is it debt with interest? The answer this file lands on: acceptable only with an expiration date that someone other than the owning team enforces, because the owning team's expiration dates never arrive.
+
+## End-to-end trace: one forged ViewState from key disclosure to code execution
+
+Follow the attack and the defensive misses in parallel. (1) Disclosure -- the machineKey surfaces from a config file in a public repo, a backup archive, or a descriptive-path disclosure; one key, many applications, because farms share it. (2) Craft -- the attacker builds a ViewState payload carrying a gadget chain appropriate to the applications' assemblies, signed with the disclosed validation key; MAC generation is now theirs, so the signature layer vouches for them. (3) Submission -- the payload posts to any page that consumes ViewState without an explicit user key; the application deserializes during page load, before application-level authentication logic runs, which is why login pages are common victims. (4) Execution -- the gadget chain runs under the application pool identity; the process tree shows w3wp spawning an interpreter, which the detection artifact watches for. (6) Detection after the fact -- the w3wp child-process alert, if deployed, fires at step 4; without it, the compromise surfaces only when the post-exploitation traffic is noticed, days later. (7) The fix path -- rotate keys, enable the MAC toggle that was skipped for a load-balancer workaround, migrate the workaround, and shrink the key-sharing scope; each step is cheap individually and nobody schedules them until the trace above happens to them. The trace is seven steps and only two require the attacker to be skilled; the rest depend on configuration debt.
+
+## Actor tiers on the same weakness
+
+A commodity scanner tests for known ViewState-based CVEs with public tooling and fixed gadget lists; patching and the MAC toggle defeat them entirely. A skilled operator fingerprints the assemblies on the server (error pages leak versions and paths) and selects or compiles a chain for what is actually loaded; the custom chain defeats signature-based blocking but not the process-tree telemetry. A patient intrusion set does not attack ViewState at all until they are already inside the perimeter, at which point they read the machineKey from any farm member and treat the whole estate as one key away -- the tier lesson is that key scope, not key strength, is the state-tier's favorite property.
+
+## Detection artifact: forged ViewState and suspicious w3wp child process
+
+```text
+# detection_rule: w3wp anomalous child process
+# intent: catch deserialization code execution at the moment it happens
+DATA:      EDR process events on IIS hosts
+MATCH:     w3wp.exe spawning: cmd/powershell, msbuild, rundll32 with
+           non-system DLL path, or any interpreter binary
+ENRICH:    parent command line, module loads in preceding 5s, user context
+ALERT-A:   w3wp -> powershell/cmd -> P1 (classic deserialization chain)
+ALERT-B:   w3wp -> rundll32 with user-writable path -> P1
+SUPPRESS:  documented CGI/fastcgi patterns; compiler tasks with CMDB owners
+HUNT:      monthly review of all w3wp child events below alert threshold;
+           recurring oddities become the next suppression or the next rule
+```
+
+The rule is deliberately primitive: gadget chains vary by estate, but the process tree of post-deserialization execution barely varies at all.
+
+## What I would hunt next
+
+Two threads. First: machineKey scope mapping as a repeatable audit -- one script that walks all configs, extracts keys, and reports the sharing graph would convert the blast-radius problem from folklore to data; the output is usually worse than anyone expects. Both are one-week projects that permanently improve the estate's self-knowledge.
+
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
