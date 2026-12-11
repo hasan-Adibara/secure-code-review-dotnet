@@ -1,0 +1,21 @@
+# Secure code review: .NET -- find the oldest utility class, read every trust
+# root. Static triage of fixture files only; nothing here executes reviewed
+# code.
+#
+# Recipe (VM or container, reproducible in under 30 minutes):
+#   docker compose up -d review
+#   docker compose exec review python /lab/triage.py
+#
+# The forged-ViewState exploit chain the README describes is what these
+# findings arm; the lab stays on the reviewer's side of that line.
+
+services:
+  review:
+    image: python:3.12-alpine
+    container_name: dotnet-review
+    working_dir: /lab
+    volumes:
+      - ../v5-poc/secure-code-review-dotnet-poc.py:/lab/triage.py:ro
+      - ./secure-code-review-dotnet-fixture:/lab/fixture:ro
+    command: >
+      sh -c "python /lab/triage.py /lab/fixture"
