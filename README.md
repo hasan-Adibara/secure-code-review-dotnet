@@ -128,3 +128,14 @@ v5-lab/secure-code-review-dotnet-lab.yml runs the triage in a stock python conta
 ---
 
 **Hasan Adibara** -- Pentest Team Lead (MTN Irancell), Red Team Operations, Web & Network Penetration Testing. PTES / OWASP / MITRE ATT&CK.
+
+## The senior layer
+
+### Where it breaks at scale
+ViewState and BinaryFormatter are the famous classes; the senior surface is *the framework's implicit trust decisions* — `Request Validation` as a false safety blanket, the anti-forgery token absent from that one legacy controller, the EF query that interpolates because "LINQ makes SQLi impossible," and the deserialization endpoint hiding behind a JSON contract that also accepts a typed object graph. At scale you review the trust transitions: where does the framework vouch for data that user input shaped?
+
+### The advanced variant
+Two disciplines past the famous classes: *machineKey and farm-state review* (validation/decryption key custody, the farm whose keys diverge per node — and what ViewState validation failure means in that topology), and *the CNG/crypto usage audit* (algorithm selection, IV handling, the empty-payload edge case — the class of bug that survives code review because the happy path works). The advanced reviewer reads the framework's own fix history as a map: each ASP.NET Core security patch marks an idiom that fooled everyone; audit the estate for the same idiom.
+
+### The hand-off
+The methodology frame is `secure-code-review-methodology`; the churn-hunting proof-of-method is `variant-hunt-kit`; deserialization depth is `deserialization-attack-notes`; the JWT handler specifics pair with `jwt-attack-playbook`.
