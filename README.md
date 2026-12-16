@@ -131,10 +131,10 @@ v5-lab/secure-code-review-dotnet-lab.yml runs the triage in a stock python conta
 
 ## The senior layer
 
-### Where it breaks at scale
+### Where the method runs out
 ViewState and BinaryFormatter are the famous classes; the senior surface is *the framework's implicit trust decisions* — `Request Validation` as a false safety blanket, the anti-forgery token absent from that one legacy controller, the EF query that interpolates because "LINQ makes SQLi impossible," and the deserialization endpoint hiding behind a JSON contract that also accepts a typed object graph. At scale you review the trust transitions: where does the framework vouch for data that user input shaped?
 
-### The advanced variant
+### Past the playbook
 Two disciplines past the famous classes: *machineKey and farm-state review* (validation/decryption key custody, the farm whose keys diverge per node — and what ViewState validation failure means in that topology), and *the CNG/crypto usage audit* (algorithm selection, IV handling, the empty-payload edge case — the class of bug that survives code review because the happy path works). The advanced reviewer reads the framework's own fix history as a map: each ASP.NET Core security patch marks an idiom that fooled everyone; audit the estate for the same idiom.
 
 ### The hand-off
