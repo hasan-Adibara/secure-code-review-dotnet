@@ -27,7 +27,7 @@ For ASP.NET Framework applications, a handful of web.config keys decide an entir
     <!-- identical block found in 14 web.config files across the estate -->
 ```
 
-## The operator's decision path
+## The judgment calls
 
 Fork one: review the C# or the configs first. The tempting option is the code, because code review is the job title. Wrong turn for .NET -- the config layer holds the trust roots, and trust roots decide whether code-level findings are exploitable at all (a machineKey turns a modest ViewState finding into RCE; `enableViewStateMac` flips whole classes on and off). A week of C# reading with unread configs reviews the wrong layer.
 
@@ -75,11 +75,11 @@ Why read web.config before any C#? Because of an engagement where the code revie
 
 The claim I will put my name to: in .NET the review is archaeology plus configuration -- find the oldest utility everyone depends on and read every key in web.config, because the code was patched and the trust roots were not.
 
-## The dialectic: the strongest defense is removing the legacy primitives outright -- and the estate's own dependency graph protects them
+## The counterargument: the strongest defense is removing the legacy primitives outright -- and the estate's own dependency graph protects them
 
 BinaryFormatter, ViewState serialization, legacy remoting -- the classes producing the worst findings here are all removable, and they survive because something depends on them: a vendor module requiring machineKey serialization, an internal library calling the old formatter, a load-balancing scheme built on ViewState. Removing the primitive means confronting the dependency graph, which is political as much as technical -- the vendor will not migrate, the owning team disbanded, the feature "will be rewritten next quarter" for the fourth time. The attacker reads this terrain better than the defenders: they fingerprint the .NET version and legacy endpoints, and assume the primitives are there because in most large estates they are. What would removal take? An inventory with call-path evidence (not just package references), a quarantine path for anything that cannot migrate, and a deadline mechanism -- the configs that would break are known, so the break is scheduled rather than discovered. The hard question: is a hardened, monitored legacy primitive acceptable, or debt with interest? The answer here: acceptable only with an expiration date someone other than the owning team enforces -- the owning team's expiration dates never arrive.
 
-## End-to-end trace: one forged ViewState from key disclosure to code execution
+## One run, start to finish: one forged ViewState from key disclosure to code execution
 
 Follow the attack and the defensive misses in parallel. (1) Disclosure -- the machineKey surfaces from a config file in a public repo, a backup archive, or a descriptive-path leak; one key covers many applications because farms share it. (2) Craft -- the attacker builds a ViewState payload carrying a gadget chain for the applications' assemblies, signed with the disclosed validation key; MAC generation is theirs, so the signature layer vouches for them. (3) Submission -- the payload posts to any page consuming ViewState without an explicit user key; deserialization happens during page load, before application-level authentication runs, which is why login pages are common victims. (4) Execution -- the gadget chain runs under the application pool identity; the process tree shows w3wp spawning an interpreter, which the detection artifact watches for. (6) Detection after the fact -- the w3wp child-process alert, if deployed, fires at step 4; without it, the compromise surfaces only when post-exploitation traffic is noticed, days later. (7) The fix path -- rotate keys, enable the skipped MAC toggle, migrate the load-balancer workaround, and shrink the key-sharing scope; each step is cheap and nobody schedules them until the trace happens to them. Seven steps, only two needing a skilled attacker; the rest is configuration debt.
 
